@@ -31,9 +31,9 @@ CARDS = [
     {"id": "Ah.1.16.18", "topic": "dose", "gist": "Ashtanga Hridaya: doses are small, medium and large, and a smaller trial dose (hrasiyasi) is given first after assessing the doshas.",
      "tags": "dose matra hrasiyasi test dose trial dose first dose small medium large"},
     {"id": "Ca.1.13.61", "topic": "timing", "gist": "For cleansing (shodhana), drink the sneha after the previous night's food has digested; for pacifying (shamana), take it at mealtime when hungry.",
-     "tags": "when time morning empty stomach dose timing shodhana shamana"},
+     "tags": "when time of day morning hour empty stomach taken dose timing shodhana shamana digested"},
     {"id": "Ah.1.16.19", "topic": "timing", "gist": "Ashtanga Hridaya: for cleansing, take a large plain dose once yesterday's food is digested.",
-     "tags": "when time morning empty stomach dose timing shodhana"},
+     "tags": "when time of day morning hour empty stomach taken dose timing shodhana digested"},
     {"id": "Ca.1.13.22", "topic": "anupana", "gist": "Warm water is drunk after ghee; soup after oil; rice-water after animal fat or marrow; or warm water after any of them.",
      "tags": "what to drink after ghee warm water anupana"},
     # Conduct and diet during snehapana
@@ -76,6 +76,8 @@ CARDS = [
      "tags": "gap vamana after snehapana one day emesis"},
     {"id": "Ca.8.1.8", "topic": "vamana-prep", "gist": "After oleation and sudation, the doshas are excited with village, marshy and aquatic meat soups and milk before emesis.",
      "tags": "day before vamana food diet kapha excite utkleshana"},
+    {"id": "Ca.8.1.15", "topic": "vamana-signs", "gist": "Signs of proper emesis (samyag vamana): kapha comes out first, then pitta, then vata, in that order. For purgation, count the bouts after the first two or three that carry stool.",
+     "tags": "signs proper vamana emesis samyak vamita samyag yoga well done successful kapha pitta vata order bouts virechana count"},
     {"id": "Ca.8.1.14", "topic": "vamana-grade", "gist": "Grading of cleansing by bouts and quantity; emesis should end with pitta, purgation with kapha.",
      "tags": "vamana grade pravara madhyama avara vega antiki pitta end"},
     # After the procedure

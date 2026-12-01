@@ -4,7 +4,7 @@ import { ShieldAlert, ShieldCheck, Siren, CircleSlash } from "lucide-react"
 import { VerseBody, Speak, type Verse } from "./bits"
 import { cn } from "@/lib/utils"
 
-export type Answer = { question: string; answer: string; mode: string; sources: Verse[]; checks: { name: string; result: string; detail?: string }[]; disclaimer: string; audit_id: string; ms: number }
+export type Answer = { question: string; answer: string; mode: string; safety?: string | null; sources: Verse[]; checks: { name: string; result: string; detail?: string }[]; disclaimer: string; audit_id: string; ms: number }
 
 export const MODE: Record<string, { label: string; tone: "ok" | "warn" | "danger" | "muted" }> = {
   model: { label: "AyurParam · citations checked", tone: "ok" },
@@ -49,7 +49,7 @@ export function ModeBadge({ mode }: { mode: string }) {
 export function GranthAnswer({ r, lang = "en", showChecks = true }: { r: Answer; lang?: string; showChecks?: boolean }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2"><ModeBadge mode={r.mode} />{showChecks && <span className="text-xs text-muted-foreground num">{r.ms} ms · audit {r.audit_id}</span>}</div>
+      <div className="flex flex-wrap items-center gap-2"><ModeBadge mode={r.mode} />{r.safety && <ModeBadge mode={r.safety} />}{showChecks && <span className="text-xs text-muted-foreground num">{r.ms} ms · audit {r.audit_id}</span>}</div>
       <div className={cn(r.mode === "emergency" && "rounded-xl bg-destructive/10 p-3 font-semibold text-destructive")}><CitedText text={r.answer} sources={r.sources} /></div>
       <Speak text={r.answer} lang={lang} />
       {r.sources.length > 0 && <div className="grid gap-2">{r.sources.map((s, i) => <VerseBody key={s.id} v={s} n={i + 1} />)}</div>}

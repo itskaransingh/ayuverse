@@ -107,5 +107,5 @@ def answer(q):
               {"name": "Each model sentence matched to its cited verse", "result": "pass" if mode == "model" else "not applicable",
                "detail": f"at least {int(GROUND_MIN*100)}% word overlap with the verse meaning" if mode == "model" else ""},
               {"name": "Answer source", "result": "AyurParam" if mode == "model" else "retrieved verse summaries", "detail": err or ""}]
-    return {**base, "mode": mode, "answer": prefix + text, "sources": hits, "checks": checks,
+    return {**base, "mode": mode, "safety": g["kind"] if g else None, "answer": prefix + text, "sources": hits, "checks": checks,
             "model_called": text is not None and mode == "model", "ms": int((time.time()-t0)*1000)}
