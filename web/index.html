@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AYUVERSE Shodhana</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/app.css"></head>
+<body><div class="wrap" style="max-width:860px">
+<header class="top"><div class="logo">A</div><div style="flex:1"><div class="title">AYUVERSE Shodhana</div><div class="sub">An AI personal nurse for Panchakarma, grounded in the classical texts · Team Vajra</div></div></header>
+<main>
+<div class="card soft"><b>Prototype with demo data.</b> All patients below are made up. Granth answers only from Charaka Samhita, Ashtanga Hridaya and part of Sushruta Samhita, and cites the verse. No part of the app sets a dose or suggests medicines; the Vaidya decides.</div>
+<div class="grid2">
+ <a class="card" href="/patient.html?t=ramesh-demo" style="text-decoration:none;color:inherit"><div class="lbl">Saathi · patient app</div><b>Ramesh: Snehapana day 5</b><div class="muted">Dose, digestion timer, evening check-in, "I feel unwell"</div></a>
+ <a class="card" href="/patient.html?t=anil-demo" style="text-decoration:none;color:inherit"><div class="lbl">Saathi · patient app</div><b>Anil: recovery diet after Vamana</b><div class="muted">Meal plan, recipes, meal photo, care countdown (Hindi)</div></a>
+ <a class="card" href="/console.html" style="text-decoration:none;color:inherit"><div class="lbl">Vaidya Console</div><b>Patients, alerts and doses</b><div class="muted">Readiness signs, dose ladder, eligibility, nurse form, grading</div></a>
+ <a class="card" href="/granth.html" style="text-decoration:none;color:inherit"><div class="lbl">Granth</div><b>Cited answers with the verse</b><div class="muted">Safety gate, abstention, citation check</div></a>
+ <a class="card" href="/pramana.html" style="text-decoration:none;color:inherit"><div class="lbl">Pramana</div><b>Course records and FHIR</b><div class="muted">Anonymised, consent-gated, ADR drafts</div></a>
+ <div class="card"><div class="lbl">Demo</div><button class="btn" id="reset">Reset demo data</button><div class="muted" id="h" style="margin-top:6px"></div></div>
+</div></main></div>
+<script src="/assets/app.js"></script>
+<script>
+$("#reset").onclick = async () => { await api("/api/demo/reset", {}); toast("Demo data reset"); };
+api("/api/health").then(h => $("#h").textContent = `${h.verses.toLocaleString()} verses · AyurParam ${h.model ? "connected" : "offline"}`);
+</script></body></html>

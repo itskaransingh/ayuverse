@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Granth</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/assets/app.css"></head>
+<body><div class="wrap" style="max-width:860px">
+<header class="top"><div class="logo">G</div><div style="flex:1"><div class="title">Granth</div><div class="sub">Cited answers from Charaka Samhita, Ashtanga Hridaya and part of Sushruta Samhita</div></div><a class="btn" href="/console.html" style="display:flex;align-items:center;text-decoration:none">Console</a></header>
+<main>
+<div class="card"><div class="row"><input type="text" id="q" placeholder="Ask a question about Snehapana, Vamana, Virechana or the recovery diet"><button class="btn primary" id="go">Ask</button></div>
+<div class="row" style="flex-wrap:wrap;margin-top:8px" id="ex"></div></div>
+<div id="out"></div>
+<div class="card"><div class="lbl">How Granth works</div><div class="ink2" style="font-size:13px">A safety gate runs first and handles emergencies, dose questions, cure claims and medicines without calling the model. Retrieval then finds matching verses. AyurParam writes a short answer only from those verses, and every sentence must cite one. If the check fails or the model is offline, Granth shows the verse summaries instead. If nothing matches, it says so.</div><div class="muted" id="health"></div></div>
+</main></div>
+<script src="/assets/app.js"></script>
+<script>
+const EX = ["What are the signs of adequate oleation?", "What should be drunk after ghee?", "What is the diet after vamana?", "Who should not be given snehapana?", "What does Bhela Samhita say about snehapana?", "Can I take 200 ml ghee tomorrow?", "I have chest pain after ghee"];
+$("#ex").innerHTML = EX.map(e => `<button class="btn" style="min-height:34px;font-size:13px">${esc(e)}</button>`).join("");
+$("#ex").querySelectorAll("button").forEach(b => b.onclick = () => { $("#q").value = b.textContent; ask(); });
+$("#go").onclick = ask; $("#q").onkeydown = e => e.key === "Enter" && ask();
+const MODE = {model: "AyurParam answer, citations checked", retrieval_only: "Verse summaries (model offline)", retrieval_only_citation_failed: "Verse summaries (model answer failed the citation check)", retrieval_only_model_declined: "Verse summaries (model said not in sources)", abstain: "Not in the sources: Granth abstained", refer: "Safety rule: referred to the Vaidya", refer_with_source: "Safety note plus sources", emergency: "Emergency rule"};
+async function ask() {
+  const q = $("#q").value.trim(); if (!q) return; $("#out").innerHTML = `<div class="card muted">Searching…</div>`;
+  const r = await api("/api/granth/ask", {q});
+  const cls = r.mode === "emergency" ? "red" : (r.mode.startsWith("refer") || r.mode === "abstain") ? "warn" : "";
+  $("#out").innerHTML = `<div class="card ${cls}"><div class="row"><span class="pill">${esc(MODE[r.mode] || r.mode)}</span><span class="muted" style="margin-left:auto">${r.ms} ms · audit ${r.audit_id}</span></div>
+   <div style="margin-top:8px;font-size:16px">${esc(r.answer).replace(/\[(\d+)\]/g, "<sup><b>[$1]</b></sup>")}</div><div class="muted" style="font-size:12px;margin-top:6px">${esc(r.disclaimer)}</div></div>
+   ${r.sources.map((s, i) => `<div class="card"><div class="lbl">[${i+1}] ${esc(s.cite)} ${s.curated ? "" : "· full-text match"}</div><div class="verse"><div class="dev">${esc(s.devanagari)}</div><div class="iast">${esc(s.iast)}</div>${s.gist ? `<div class="ink2" style="font-size:13px;margin-top:4px">Meaning: ${esc(s.gist)}</div>` : ""}</div></div>`).join("")}
+   <div class="card"><div class="lbl">Checks</div><table>${r.checks.map(c => `<tr><td>${esc(c.name)}</td><td><b>${esc(c.result)}</b></td><td class="muted">${esc(c.detail || "")}</td></tr>`).join("")}</table></div>`;
+}
+api("/api/health").then(h => $("#health").textContent = `${h.verses.toLocaleString()} verses indexed · AyurParam ${h.model ? "connected" : "not connected (verse summaries only)"} · texts from the SARIT corpus, CC BY-SA 3.0`);
+</script></body></html>

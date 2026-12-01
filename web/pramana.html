@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pramana</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/app.css"></head>
+<body><div class="wrap wide">
+<header class="top"><div class="logo">P</div><div style="flex:1"><div class="title">Pramana</div><div class="sub">Anonymised course records, FHIR export and adverse-reaction drafts · only with research consent</div></div><a class="btn" href="/console.html" style="display:flex;align-items:center;text-decoration:none">Console</a></header>
+<main><div class="grid3" id="kpi"></div><div class="card"><div class="lbl">Course records (anonymised)</div><table id="rows"></table></div>
+<div class="card"><div class="lbl">Adverse reaction drafts · the Vaidya reviews before anything is sent</div><div id="adrs"></div></div>
+<div class="card hide" id="fhirCard"><div class="lbl">FHIR R4 bundle</div><pre id="fhir"></pre></div></main></div>
+<script src="/assets/app.js"></script>
+<script>
+async function load() {
+  const s = await api("/api/pramana/summary");
+  const k = (n, l) => `<div class="card"><div class="big">${n ?? "–"}</div><div class="muted">${l}</div></div>`;
+  $("#kpi").innerHTML = k(s.courses, "courses") + k(s.on_time_pct != null ? s.on_time_pct + "%" : null, "doses taken 5 to 8 am") + k(s.median_samyak_day, "median day of samyak snigdha");
+  $("#rows").innerHTML = `<tr><th>Record</th><th>Age/sex</th><th>Diagnosis</th><th>Procedure</th><th>Doses (ml)</th><th>Samyak</th><th>Grade</th><th></th></tr>` + s.rows.map(r => `<tr><td>${esc(r.patient)}</td><td>${r.age}${r.sex}</td><td>${r.diagnosis.map(d => esc(d.display)).join("; ")}</td><td>${r.procedure} (${r.phase})</td><td>${r.doses.map(d => d.ml).join(" → ")}</td><td>${r.samyak_day ?? "–"}</td><td>${r.grade ?? "–"}</td>
+    <td>${r.research_consent ? `<button class="btn" data-fhir="${r.course_id}" style="min-height:32px">FHIR</button>` : `<span class="muted">no consent</span>`}${r.adr ? ` <span class="pill high">ADR</span>` : ""}</td></tr>`).join("");
+  $("#adrs").innerHTML = s.adrs.map(a => `<div class="card" style="margin-top:8px"><div class="row"><b style="flex:1">${esc(a.therapy)}</b><span class="pill medium">${esc(a.status)}</span></div>
+    <table><tr><th>Reported</th><td>${esc(a.reported)}</td></tr><tr><th>Action</th><td>${esc(a.action)}</td></tr><tr><th>Outcome</th><td><input type="text" data-out="${a.id}" value="${esc(a.outcome || "")}" placeholder="Outcome, e.g. recovered in 2 days"></td></tr></table>
+    <button class="btn primary" style="margin-top:6px" data-adr="${a.id}">Mark reviewed by Vaidya</button> <span class="muted">Format follows the Ayush pharmacovigilance reporting fields; nothing is submitted automatically.</span></div>`).join("") || `<div class="muted">None</div>`;
+  document.querySelectorAll("[data-fhir]").forEach(b => b.onclick = async () => { const j = await api(`/api/pramana/fhir/${b.dataset.fhir}`); $("#fhirCard").classList.remove("hide"); $("#fhir").textContent = JSON.stringify(j, null, 2); $("#fhirCard").scrollIntoView({behavior: "smooth"}); });
+  document.querySelectorAll("[data-adr]").forEach(b => b.onclick = async () => { await api(`/api/pramana/adr/${b.dataset.adr}`, {status: "reviewed", outcome: document.querySelector(`[data-out="${b.dataset.adr}"]`).value}); toast("Marked reviewed"); load(); });
+}
+load();
+</script></body></html>
