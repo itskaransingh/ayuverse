@@ -2,8 +2,7 @@
 import os
 from datetime import date, datetime, timedelta
 from fastapi import FastAPI, HTTPException, Body
-from fastapi.responses import FileResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from . import store, rules, granth, pramana, seed
 from .retrieval import index
 
@@ -203,5 +202,14 @@ def _startup():
     if not store.where("courses"): seed.seed()
     index()
 
-if os.path.isdir(WEB):
-    app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
+# ---------- Web app (built from frontend/ into web/). Unknown paths fall back to the single-page app.
+@app.get("/{path:path}", include_in_schema=False)
+def spa(path: str):
+    if path.startswith("api/"): raise HTTPException(404)
+    root = os.path.realpath(WEB)
+    f = os.path.realpath(os.path.join(root, path))
+    if path and f.startswith(root + os.sep) and os.path.isfile(f):
+        return FileResponse(f)
+    index_html = os.path.join(root, "index.html")
+    if not os.path.isfile(index_html): raise HTTPException(404, "Web app not built. Run: cd frontend && npm ci && npm run build")
+    return FileResponse(index_html)
