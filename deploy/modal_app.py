@@ -10,7 +10,7 @@ import os, subprocess
 import modal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL_REPO = os.environ.get("AYURPARAM_REPO", "A-Aryam/AyurParam-GGUF")   # confirm the exact repo and file before deploying
+MODEL_REPO = os.environ.get("AYURPARAM_REPO", "arunmcops/AyurParam-GGUF")  # community GGUF of bharatgenai/AyurParam (not gated)
 MODEL_FILE = os.environ.get("AYURPARAM_FILE", "AyurParam-Q4_K_M.gguf")
 
 app = modal.App("ayuverse")
