@@ -39,7 +39,7 @@ def test_citation_check_rejects_uncited_and_invalid():
 
 def test_samsarjana_meal_counts():
     assert {g: rules.samsarjana_plan(g, "2026-12-01")["meals"] for g in rules.GRADES} == {"pravara": 12, "madhyama": 8, "avara": 4}
-    assert rules.samsarjana_plan("avara", "2026-12-01")["slots"][0]["time"] == "evening"
+    assert rules.samsarjana_plan("avara", "2026-12-01")["slots"][0]["time"] == "dinner"
 
 def test_care_period_is_twice_therapy():
     assert rules.care_period(7)["days"] == 14
@@ -54,3 +54,7 @@ def test_ajirna_alert_after_18_hours():
     d = [{"taken_at": "2026-12-01T06:00:00"}]
     kinds = [a["kind"] for a in rules.course_alerts(c, d, [], now=datetime(2026, 12, 2, 1, 0))]
     assert "ajirna" in kinds
+
+def test_semi_solid_counts_as_unformed():
+    s, excess = rules.signs_from_checkin({"stool": "semi_solid"})
+    assert s["stool_unformed"] and not excess

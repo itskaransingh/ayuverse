@@ -9,6 +9,6 @@ export function speak(text: string, lang = "en") {
   if (!("speechSynthesis" in window)) return
   speechSynthesis.cancel()
   const u = new SpeechSynthesisUtterance(text.replace(/\[\d+\]/g, ""))
-  u.lang = lang === "hi" ? "hi-IN" : "en-IN"; u.rate = 0.95
+  u.lang = ({ hi: "hi-IN", mr: "mr-IN" } as Record<string, string>)[lang] || "en-IN"; u.rate = 0.95
   speechSynthesis.speak(u)
 }

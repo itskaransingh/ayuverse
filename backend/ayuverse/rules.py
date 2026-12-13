@@ -1,5 +1,6 @@
 """Deterministic clinical rules. Every rule names its source. The AI never sets a dose."""
 from datetime import date, datetime, timedelta
+from .clinic import ASSUMPTIONS
 
 # ---- Eligibility: shown to the Vaidya as a checklist. Never auto-clears a patient.
 HISTORY_FIELDS = [
@@ -38,7 +39,8 @@ SIGNS = [
 def signs_from_checkin(ans):
     """Map one evening check-in to the signs it shows."""
     s = {}
-    s["stool_unformed"] = ans.get("stool") in ("soft", "watery")
+    unformed = ("soft", "watery", "semi_solid") if ASSUMPTIONS["semi_solid_is_unformed"] else ("soft", "watery")
+    s["stool_unformed"] = ans.get("stool") in unformed
     s["stool_oily"] = ans.get("oily") == "yes"
     s["flatus"] = ans.get("flatus") == "easy"
     s["aversion"] = ans.get("ghee_feeling") in ("mild", "nausea", "vomit")
@@ -62,6 +64,9 @@ def course_alerts(course, doses, checkins, now=None):
             alerts.append({"kind": "ajirna", "audience": "both", "severity": "high",
                            "text": "Yesterday's ghee is not yet digested. Next dose is on hold: the patient is asked to visit the Vaidya.",
                            "source": "Ca.1.13.61"})
+    if last and last.get("date") == now.date().isoformat() and last.get("stool_morning") is False and not last.get("taken_at"):
+        alerts.append({"kind": "no_stool", "audience": "vaidya", "severity": "medium",
+                       "text": "No stool passed this morning. The patient is waiting before today's ghee.", "source": None})
     for c in checkins[-1:]:
         a = c["answers"]
         if a.get("ghee_feeling") == "vomit":
@@ -71,6 +76,8 @@ def course_alerts(course, doses, checkins, now=None):
             alerts.append({"kind": "aversion", "audience": "vaidya", "severity": "medium",
                            "text": "Nausea at the sight of ghee: a sign of oleation, or of excess. Review before tomorrow's dose.",
                            "source": "Ah.1.16.31"})
+        if ASSUMPTIONS["poor_sleep_alerts"] and a.get("sleep") in ("interrupted", "difficult"):
+            alerts.append({"kind": "sleep", "audience": "vaidya", "severity": "medium", "text": "Poor sleep reported.", "source": None})
         if a.get("stool") == "watery":
             alerts.append({"kind": "loose", "audience": "vaidya", "severity": "medium",
                            "text": "Watery stools reported. Check for excess oleation.", "source": "Ca.1.13.59"})
@@ -116,15 +123,17 @@ FOODS = {
 }
 
 def samsarjana_plan(grade, procedure_day):
-    """Meal slots: start the evening of the procedure day, two meals a day."""
+    """Meal slots, two a day (lunch, dinner), numbered by meal not by day (reviewer, 6 Dec).
+    The first meal is the procedure day's dinner or lunch: ASSUMPTIONS["first_meal"]."""
     g = GRADES[grade]
     items = [it for it, n in g["plan"] for _ in range(n)]
     start = date.fromisoformat(procedure_day)
+    offset = 1 if ASSUMPTIONS["first_meal"] == "dinner" else 0
     slots = []
     for i, it in enumerate(items):
-        k = i + 1  # slot 0 would be the procedure morning
+        k = i + offset  # even k = lunch, odd k = dinner; k // 2 = days after the procedure
         slots.append({"n": i + 1, "date": (start + timedelta(days=k // 2)).isoformat(),
-                      "time": "evening" if k % 2 else "morning", "item": it, **FOODS[it]})
+                      "time": "dinner" if k % 2 else "lunch", "item": it, **FOODS[it]})
     return {"grade": grade, "label": g["label"], "meals": len(items), "slots": slots,
             "sources": ["Ca.8.1.11", "Ah.1.18.29"], "note": "Meal counts per item: common teaching reading [M], confirmed by the Vaidya."}
 
