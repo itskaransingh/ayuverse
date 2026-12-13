@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { useSearchParams, Link } from "react-router-dom"
-import { AlertTriangle, Ban, Check, ExternalLink, Send } from "lucide-react"
+import { AlertTriangle, Ban, Camera, Check, ExternalLink, FileSignature, NotebookPen } from "lucide-react"
 import { toast } from "sonner"
 import { TopBar } from "@/components/app/TopBar"
 import { Eyebrow, VerseRef } from "@/components/app/bits"
@@ -8,15 +8,17 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Message, MessageContent, MessageFooter } from "@/components/ui/message"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Composer } from "@/components/app/Composer"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { api, fmtTime } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ProcedureLog } from "@/components/app/procedure"
+import { PhotoZoom } from "@/components/app/clinic"
 
 const SEV: Record<string, string> = { critical: "bg-destructive text-white", high: "bg-destructive/12 text-destructive", medium: "bg-warn-soft text-warn", low: "bg-muted text-muted-foreground" }
 const Sev = ({ s }: { s: string }) => <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold uppercase", SEV[s] || SEV.low)}>{s}</span>
@@ -61,7 +63,7 @@ function Detail({ D, act }: any) {
   const c = D.course, p = D.patient, cid = c.id
   const [ml, setMl] = useState<string>(D.today_dose?.ml?.toString() || "")
   const [note, setNote] = useState("")
-  const [nurse, setNurse] = useState(false)
+  const [consentView, setConsentView] = useState<string | null>(null)
   useEffect(() => { setMl(D.today_dose?.ml?.toString() || "") }, [cid])
   const maxDig = Math.max(1, ...D.doses.map((d: any) => d.digest_min || 0))
   return (
@@ -72,6 +74,8 @@ function Detail({ D, act }: any) {
           <div className="mt-1 flex flex-wrap gap-1.5">
             <Badge className="capitalize">{c.procedure}</Badge><Badge variant="secondary" className="capitalize">{c.phase}</Badge><Badge variant="outline">Day {D.day}</Badge>
             {c.samyak_day && <Badge variant="outline" className="border-brand/30 text-brand">Samyak on day {c.samyak_day}</Badge>}
+            {["snehapana", "vamana"].map(k => { const r = D.consents?.[k]; const name = k === "snehapana" ? "Consent 1" : "Consent 2"
+              return <button key={k} onClick={() => setConsentView(k)}><Badge variant="outline" className={cn("cursor-pointer gap-1", r?.signed ? "border-brand/30 text-brand" : "text-muted-foreground")}><FileSignature />{name}: {r?.signed ? (r.via === "paper" ? "paper" : "signed") + (r.countersigned_by ? ", countersigned" : "") : "waiting"}</Badge></button> })}
           </div>
         </div>
         <Button variant="outline" render={<Link to={`/patient?t=${c.token}`} target="_blank" />}><ExternalLink />Patient app</Button>
@@ -104,9 +108,11 @@ function Detail({ D, act }: any) {
                 <span className="num text-xs font-bold">{d.ml}</span>
                 <div className={cn("w-full rounded-t-md", d.status === "taken" ? "bg-brand" : "bg-brand/25 outline-1 outline-brand/40 outline-dashed")} style={{ height: `${16 + d.ml / 1.5}px` }} />
                 <div className="w-full rounded-b-md bg-saffron/80" style={{ height: `${d.digest_min ? 4 + (36 * d.digest_min) / maxDig : 2}px` }} />
-                <span className="num text-[10px] text-muted-foreground">{d.digest_min ? `${(d.digest_min / 60).toFixed(1)}h` : "–"}</span>
+                <span className="num text-[10px] text-muted-foreground" title={d.ate_between?.value ? `Ate before hunger: ${d.ate_between.what || "yes"}` : undefined}>{d.digest_min ? `${(d.digest_min / 60).toFixed(1)}h` : "–"}{d.ate_between?.value && <b className="text-warn">*</b>}</span>
               </div>))}</div>
-            <div className="mt-3 flex gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-brand" />Dose (ml)</span><span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-saffron" />Hours to hunger</span></div>
+            <div className="mt-3 flex gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-brand" />Dose (ml)</span><span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-saffron" />Hours to real hunger</span><span><b className="text-warn">*</b> ate or drank before hunger</span></div>
+            <p className="mt-2 text-xs text-muted-foreground">For your reading only. The app never suggests a dose.</p>
+            {D.today_dose && D.today_dose.status !== "taken" && (D.today_dose.stool_morning === false || D.today_dose.dinner_digested === false) && <p className="mt-2 rounded-lg bg-warn-soft p-2 text-sm font-semibold text-warn">Today: {[D.today_dose.stool_morning === false && "no stool yet this morning", D.today_dose.dinner_digested === false && "last night's dinner not digested"].filter(Boolean).join(", ")}. Patient is waiting.</p>}
           </Panel>
           <Panel title="Readiness signs · CS Su 13/57–59, AH Su 16/31">
             <div className="flex flex-col gap-2">{D.signs.map((s: any) => (
@@ -129,33 +135,35 @@ function Detail({ D, act }: any) {
         </Panel>
       )}
 
-      {(c.phase === "bridge" || c.samyak_day) && c.phase !== "samsarjana" && (
-        <Panel title="Vamana day">
-          <p className="text-sm">{c.vamana_consent?.signed ? <span className="font-semibold text-brand">✓ Patient consent signed {fmtTime(c.vamana_consent.at)}</span> : "Waiting for the patient's consent, sent to Saathi the day before."}</p>
-          <div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" onClick={() => setNurse(true)}>Open nurse form</Button>
-            {["pravara", "madhyama", "avara"].map(g => <Button key={g} className="capitalize" onClick={() => act(`/api/v/course/${cid}/grade`, { grade: g }, "Recovery diet sent to the patient")}>Grade: {g}</Button>)}</div>
+      {(c.phase === "bridge" || c.samyak_day) && (
+        <Panel title={`${c.procedure} day · nurse and Vaidya`} className={c.phase === "bridge" ? "border-foreground/20" : ""}>
+          <Tabs defaultValue="log">
+            <TabsList><TabsTrigger value="log">Procedure log</TabsTrigger><TabsTrigger value="consent">Consents</TabsTrigger></TabsList>
+            <TabsContent value="log" className="pt-3"><ProcedureLog D={D} act={act} /></TabsContent>
+            <TabsContent value="consent" className="pt-3"><ConsentStatus D={D} act={act} open={setConsentView} /></TabsContent>
+          </Tabs>
+          {!c.grade && <div className="mt-4 border-t pt-4">
+            <Eyebrow>Grade of shuddhi · chosen after the procedure</Eyebrow>
+            {D.log?.status !== "saved" ? <p className="mt-2 text-sm text-muted-foreground">Save the procedure log first. Then choose the grade here.</p> : <>
+              <p className="mt-2 text-sm">{D.log.vegas} vegas logged{D.vega_reference && <span className="text-muted-foreground"> · classical reference: avara {D.vega_reference.avara}, madhyama {D.vega_reference.madhyama}, pravara {D.vega_reference.pravara}. {D.vega_reference.end}.</span>} You decide.</p>
+              <div className="mt-3 flex flex-wrap gap-2">{["pravara", "madhyama", "avara"].map(g => <Button key={g} className="capitalize" onClick={() => act(`/api/v/course/${cid}/grade`, { grade: g }, "Recovery diet sent to the patient")}>Grade: {g}</Button>)}</div></>}
+            {!D.consents?.vamana?.signed && <p className="mt-3 text-sm font-semibold text-warn">Consent 2 is not signed yet.</p>}
+          </div>}
         </Panel>
       )}
 
-      {D.records?.map((r: any, i: number) => (
-        <Panel key={i} title="Vamana day record · nurse">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">{[["Drug time", r.drug_time], ["Input", `${r.input_ml} ml`], ["Output", `${r.output_ml} ml`], ["Vegas", r.vegas], ["Antiki", r.antiki], ["Complications", r.complications]].map(([k, v]) => <div key={k}><div className="text-xs text-muted-foreground">{k}</div><div className="num text-lg font-bold capitalize">{v}</div></div>)}</div>
-          <p className="mt-3 text-sm text-muted-foreground">Vitals · before {r.vitals?.before} · during {r.vitals?.during} · after {r.vitals?.after}</p>
-        </Panel>
-      ))}
-
       {D.plan && (
         <Panel title={`Recovery diet · ${D.plan.label}`} action={<span className="num text-sm font-bold">{D.plan.slots.filter((s: any) => s.status === "done").length} / {D.plan.meals} meals · care day {D.care.day}/{D.care.days}</span>}>
-          <div className="flex flex-wrap gap-1.5">{D.plan.slots.map((s: any) => <div key={s.n} title={s.local} className={cn("flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold", s.status === "done" ? "border-brand/30 bg-brand-soft text-brand" : "text-muted-foreground")}>{s.n}. {s.en}{s.photo && <img src={s.photo} className="size-6 rounded object-cover" />}</div>)}</div>
+          <div className="flex flex-col divide-y">{D.plan.slots.map((s: any) => <MealRow key={s.n} s={s} cid={cid} act={act} />)}</div>
           <p className="mt-2 text-xs text-muted-foreground">{D.plan.note}</p>
         </Panel>
       )}
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Evening check-ins">
-          <Table><TableHeader><TableRow>{["Day", "Stool", "Oily", "Gas", "Ghee", "Hunger"].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
-            <TableBody>{D.checkins.length ? D.checkins.map((k: any) => <TableRow key={k.day}><TableCell className="num font-bold">{k.day}</TableCell><TableCell>{k.answers.stool}</TableCell><TableCell>{k.answers.oily}</TableCell><TableCell>{k.answers.flatus}</TableCell><TableCell className={cn(["nausea", "vomit"].includes(k.answers.ghee_feeling) && "font-semibold text-warn")}>{k.answers.ghee_feeling}</TableCell><TableCell>{k.answers.hunger_ok ? "yes" : "no"}</TableCell></TableRow>)
-              : <TableRow><TableCell colSpan={6} className="text-muted-foreground">None yet</TableCell></TableRow>}</TableBody></Table>
+          <Table><TableHeader><TableRow>{["Day", "Stool", "Oily", "Gas", "Ghee", "Sleep", "Hunger"].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+            <TableBody>{D.checkins.length ? D.checkins.map((k: any) => <TableRow key={k.day}><TableCell className="num font-bold">{k.day}</TableCell><TableCell>{k.answers.stool}</TableCell><TableCell>{k.answers.oily}</TableCell><TableCell>{k.answers.flatus}</TableCell><TableCell className={cn(["nausea", "vomit"].includes(k.answers.ghee_feeling) && "font-semibold text-warn")}>{k.answers.ghee_feeling}</TableCell><TableCell className={cn(["interrupted", "difficult"].includes(k.answers.sleep) && "font-semibold text-warn")}>{k.answers.sleep || "–"}</TableCell><TableCell>{k.answers.hunger_ok ? "yes" : "no"}</TableCell></TableRow>)
+              : <TableRow><TableCell colSpan={7} className="text-muted-foreground">None yet</TableCell></TableRow>}</TableBody></Table>
         </Panel>
         <Panel title="Messages">
           <div className="flex max-h-80 flex-col gap-3 overflow-y-auto pb-2">{D.messages.map((m: any) => (
@@ -164,25 +172,74 @@ function Detail({ D, act }: any) {
         </Panel>
       </div>
 
-      <NurseSheet open={nurse} onOpenChange={setNurse} onSave={(b: any) => { setNurse(false); act(`/api/v/course/${cid}/nurse`, b, "Record saved") }} />
+      <ConsentDialog D={D} kind={consentView} onClose={() => setConsentView(null)} act={act} />
     </div>
   )
 }
 
-function NurseSheet({ open, onOpenChange, onSave }: any) {
-  const [f, setF] = useState<Record<string, string>>({ antiki: "pittanta", complications: "None" })
-  const F = (k: string, l: string, type = "text") => <div className="grid gap-1.5"><Label>{l}</Label><Input type={type} value={f[k] || ""} onChange={e => setF({ ...f, [k]: e.target.value })} /></div>
+function MealRow({ s, cid, act }: any) {
+  const [edit, setEdit] = useState(false), [txt, setTxt] = useState(s.vaidya_note || "")
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="overflow-y-auto sm:max-w-md">
-        <SheetHeader><SheetTitle className="text-xl font-bold">Vamana-day nurse form</SheetTitle><SheetDescription>Emergency drugs are not suggested here. The clinic follows its own protocol.</SheetDescription></SheetHeader>
-        <div className="grid gap-4 px-4">
-          <div className="grid grid-cols-2 gap-3">{F("drug_time", "Drug time", "time")}{F("vegas", "Vegas (bouts)", "number")}{F("input_ml", "Input (ml)", "number")}{F("output_ml", "Output (ml)", "number")}</div>
-          {F("antiki", "Antiki (end point)")}{F("complications", "Complications")}
-          {F("v1", "BP / pulse before")}{F("v2", "During")}{F("v3", "After")}
-          <Button size="lg" onClick={() => onSave({ drug_time: f.drug_time, input_ml: +f.input_ml || 0, output_ml: +f.output_ml || 0, vegas: +f.vegas || 0, antiki: f.antiki, complications: f.complications, vitals: { before: f.v1, during: f.v2, after: f.v3 }, by: "Nurse" })}><Send />Save record</Button>
-        </div>
-      </SheetContent>
-    </Sheet>
+    <div className="flex flex-wrap items-center gap-3 py-2">
+      <span className={cn("num flex size-7 flex-none items-center justify-center rounded-full text-xs font-bold", s.status === "done" ? "bg-brand text-white" : "bg-muted text-muted-foreground")}>{s.n}</span>
+      <div className="min-w-40 flex-1"><div className="text-sm font-semibold">{s.en} <span className="deva font-normal text-muted-foreground">{s.hi}</span></div>
+        <div className="text-xs text-muted-foreground capitalize">Meal {s.n} · {s.time} · {new Date(s.date).toLocaleDateString([], { day: "numeric", month: "short" })}</div></div>
+      {s.photo && <PhotoZoom src={s.photo} className="size-10" />}
+      {edit ? <div className="flex w-full gap-2 sm:w-auto sm:flex-1"><Input className="h-9" autoFocus placeholder="Note for this patient, e.g. add bottle gourd" value={txt} onChange={e => setTxt(e.target.value)} />
+        <Button size="sm" className="h-9" onClick={async () => { await act(`/api/v/course/${cid}/meal_note`, { n: s.n, text: txt }, txt ? "Note sent to the patient" : "Note removed"); setEdit(false) }}>Save</Button></div>
+        : s.vaidya_note ? <button className="max-w-72 truncate rounded-lg bg-warn-soft px-2.5 py-1 text-left text-xs font-semibold text-warn" onClick={() => setEdit(true)}>Note: {s.vaidya_note}</button>
+        : <Button size="xs" variant="ghost" onClick={() => setEdit(true)}><NotebookPen />Add note</Button>}
+    </div>
+  )
+}
+
+function ConsentStatus({ D, act, open }: any) {
+  const cid = D.course.id
+  const upload = (kind: string) => {
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"
+    inp.onchange = () => { const f = inp.files?.[0]; if (!f) return; const img = new Image(); img.onload = () => {
+      const cv = document.createElement("canvas"), sc = Math.min(1, 1400 / Math.max(img.width, img.height)); cv.width = img.width * sc; cv.height = img.height * sc
+      cv.getContext("2d")!.drawImage(img, 0, 0, cv.width, cv.height); act(`/api/v/course/${cid}/consent/${kind}/paper`, { photo: cv.toDataURL("image/jpeg", 0.75) }, "Paper consent saved") }; img.src = URL.createObjectURL(f) }
+    inp.click()
+  }
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">{[["snehapana", "Consent 1 · before Snehapana"], ["vamana", `Consent 2 · before ${D.course.procedure}`]].map(([k, l]) => { const r = D.consents?.[k]
+      return (
+        <div key={k} className="rounded-xl border p-4">
+          <div className="font-semibold">{l}</div>
+          {r?.signed ? <>
+            <p className="mt-1 text-sm text-brand">✓ Signed {r.via === "paper" ? "on paper (photo)" : "in Saathi"} · {fmtTime(r.at)}</p>
+            {r.via === "app" && <p className="text-xs text-muted-foreground">{r.name} · {r.read_mode === "self" ? "read it themselves" : "read to them"} · {({ en: "English", hi: "Hindi", mr: "Marathi" } as any)[r.lang] || r.lang} · photo/video: {r.media ? "allowed" : "not allowed"}</p>}
+            <p className="mt-1 text-xs text-muted-foreground">{r.countersigned_by ? `Countersigned by ${r.countersigned_by}` : "Not countersigned yet"}</p>
+            <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => open(k)}>View</Button>
+              {!r.countersigned_by && <Button size="sm" onClick={() => act(`/api/v/course/${cid}/consent/${k}/countersign`, {}, "Countersigned")}>Countersign</Button>}</div>
+          </> : <>
+            <p className="mt-1 text-sm text-muted-foreground">Waiting. {k === "vamana" ? "Sent to Saathi the day before." : "Shown when the patient first opens Saathi."}</p>
+            <Button size="sm" variant="outline" className="mt-3" onClick={() => upload(k)}><Camera />Upload signed paper form</Button>
+          </>}
+        </div>) })}</div>
+  )
+}
+
+function ConsentDialog({ D, kind, onClose, act }: any) {
+  const [img, setImg] = useState<any>(null)
+  useEffect(() => { setImg(null); if (kind) api(`/api/v/course/${D.course.id}/consent/${kind}/image`).then(setImg).catch(() => {}) }, [kind, D.course.id])
+  const r = kind ? D.consents?.[kind] : null
+  return (
+    <Dialog open={!!kind} onOpenChange={o => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle className="text-xl font-bold">{kind === "snehapana" ? "Consent 1 · before Snehapana" : `Consent 2 · before ${D.course.procedure}`}</DialogTitle>
+          <DialogDescription>{r?.signed ? `Signed ${fmtTime(r.at)}${r.via === "paper" ? " on paper" : " in Saathi"}` : "Not signed yet"}</DialogDescription></DialogHeader>
+        {r?.signed && r.via === "app" && <div className="grid gap-2 text-sm">
+          <div><b>{r.name}</b>{r.mobile && r.mobile !== "demo" && ` · ${r.mobile}`}</div>
+          <div>Agreed: no guarantee of success · not fully safe, risk explained · extra procedures may be needed</div>
+          <div>Photo and video for teaching: {r.media ? "allowed" : "not allowed"} · {r.read_mode === "self" ? "Read it themselves" : "Read out and explained to them"}</div>
+          {img?.signature && <img src={img.signature} alt="Signature" className="mt-2 h-24 rounded-lg border bg-white object-contain" />}
+        </div>}
+        {img?.photo && <PhotoZoom src={img.photo} alt="Signed paper consent" className="h-64 w-full" />}
+        {r?.signed && !r.countersigned_by && <Button onClick={() => act(`/api/v/course/${D.course.id}/consent/${kind}/countersign`, {}, "Countersigned")}><FileSignature />Countersign as {D.course.vaidya}</Button>}
+        {r?.countersigned_by && <p className="text-sm text-brand">✓ Countersigned by {r.countersigned_by} · {fmtTime(r.countersigned_at)}</p>}
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -40,7 +40,7 @@ export function VerseBody({ v, className, n }: { v: Verse; className?: string; n
 export function Speak({ text, lang = "en", className }: { text: string; lang?: string; className?: string }) {
   return (
     <Button variant="ghost" size="xs" className={cn("-ml-2 self-start text-brand", className)} onClick={() => speak(text, lang)}>
-      <Volume2 />{lang === "hi" ? "सुनें" : "Read aloud"}
+      <Volume2 />{lang === "hi" ? "सुनें" : lang === "mr" ? "ऐका" : "Read aloud"}
     </Button>
   )
 }
