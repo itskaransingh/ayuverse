@@ -6,6 +6,7 @@ import Patient from "@/pages/Patient"
 import Console from "@/pages/Console"
 import Granth from "@/pages/Granth"
 import Pramana from "@/pages/Pramana"
+import CasePaper from "@/pages/CasePaper"
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
           <Route path="/console" element={<Console />} />
           <Route path="/granth" element={<Granth />} />
           <Route path="/pramana" element={<Pramana />} />
+          <Route path="/case" element={<CasePaper />} />
         </Routes>
       </BrowserRouter>
       <Toaster position="top-center" richColors />

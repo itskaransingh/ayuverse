@@ -3,7 +3,7 @@ import os
 from datetime import date, datetime, timedelta
 from fastapi import FastAPI, HTTPException, Body
 from fastapi.responses import FileResponse
-from . import store, rules, granth, pramana, seed, clinic
+from . import store, rules, granth, pramana, seed, clinic, casepaper
 from .retrieval import index
 
 app = FastAPI(title="AYUVERSE Shodhana", version="0.2")
@@ -56,12 +56,14 @@ def course_view(c, p, audience):
     out["consents"] = consents(c)
     if audience == "vaidya":
         out["eligibility"] = rules.eligibility(p, c["procedure"])
-        out["records"] = [r for r in store.where("records", c["id"]) if r.get("kind") != "procedure_log"]
+        out["records"] = [r for r in store.where("records", c["id"]) if r.get("kind") not in ("procedure_log", "case_paper")]
         out["log"] = store.get("records", f"{c['id']}-log")
         out["vega_types"] = [{"key": k, "label": l} for k, l in clinic.VEGA_TYPES.get(c["procedure"], clinic.VEGA_TYPES["vamana"])]
         ref = clinic.VEGA_REFERENCE.get(c["procedure"])
         out["vega_reference"] = {**ref, "verse": verse(ref["source"])} if ref and clinic.ASSUMPTIONS["show_classical_vega_counts"] else None
         out["bp_reminder_min"] = clinic.ASSUMPTIONS["bp_reminder_min"]
+        cp = store.get("records", f"{c['id']}-case")
+        out["case_paper"] = {k: cp.get(k) for k in ("status", "accepted_by", "accepted_at")} if cp else {"status": "none"}
     return out
 
 # ---------- Patient (Saathi)
@@ -308,6 +310,49 @@ def v_consent_image(cid: str, kind: str):
 @app.post("/api/v/alerts/{aid}/resolve")
 def v_resolve(aid: str):
     a = store.get("alerts", aid); a["resolved"] = store.now(); return store.put("alerts", a)
+
+# ---------- Case paper: the hospital's Panchakarma long case history, filled in the app and accepted by the Vaidya.
+def _course(cid):
+    c = store.get("courses", cid)
+    if not c: raise HTTPException(404, "Course not found")
+    return c, store.get("patients", c["patient"])
+
+@app.get("/api/v/course/{cid}/case")
+def v_case(cid: str):
+    return casepaper.view(*_course(cid))
+
+@app.post("/api/v/course/{cid}/case")
+def v_case_save(cid: str, body: dict = Body(...)):
+    c, p = _course(cid)
+    old = store.get("records", f"{cid}-case")
+    if old and old.get("status") == "accepted": raise HTTPException(400, "This case paper is accepted. Reopen it to make changes.")
+    doc = casepaper.clean(body, cid); doc["saved_at"] = store.now()
+    store.put("records", doc)
+    return casepaper.view(c, p)
+
+@app.post("/api/v/course/{cid}/case/accept")
+def v_case_accept(cid: str, body: dict = Body(default={})):
+    """The Vaidya accepts the case paper. Saves the form sent with it, checks the must-have fields, then locks it."""
+    c, p = _course(cid)
+    old = store.get("records", f"{cid}-case")
+    if old and old.get("status") == "accepted": raise HTTPException(400, "Already accepted.")
+    form = body.get("paper") or casepaper.view(c, p)["paper"]
+    doc = casepaper.merge(casepaper.clean(form, cid), casepaper.known(c, p))
+    gaps = casepaper.missing(doc)
+    if gaps: raise HTTPException(400, "Fill these before accepting: " + ", ".join(gaps) + ".")
+    by = (body.get("by") or c.get("vaidya") or "Vaidya").strip()[:120]
+    doc.update({"status": "accepted", "accepted_by": by, "accepted_at": store.now()})
+    store.put("records", doc); store.log(cid, "case_paper_accepted", {"by": by})
+    return casepaper.view(c, p)
+
+@app.post("/api/v/course/{cid}/case/reopen")
+def v_case_reopen(cid: str):
+    c, p = _course(cid)
+    doc = store.get("records", f"{cid}-case")
+    if not doc or doc.get("status") != "accepted": raise HTTPException(400, "Not accepted yet.")
+    doc["status"] = "draft"; doc["reopened_at"] = store.now(); doc.pop("accepted_at", None)
+    store.put("records", doc); store.log(cid, "case_paper_reopened")
+    return casepaper.view(c, p)
 
 # ---------- Granth
 @app.post("/api/granth/ask")

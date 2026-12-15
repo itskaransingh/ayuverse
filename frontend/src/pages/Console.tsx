@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { useSearchParams, Link } from "react-router-dom"
-import { AlertTriangle, Ban, Camera, Check, ExternalLink, FileSignature, NotebookPen } from "lucide-react"
+import { AlertTriangle, Ban, Camera, Check, ClipboardList, ExternalLink, FileSignature, NotebookPen } from "lucide-react"
 import { toast } from "sonner"
 import { TopBar } from "@/components/app/TopBar"
 import { Eyebrow, VerseRef } from "@/components/app/bits"
@@ -78,7 +78,11 @@ function Detail({ D, act }: any) {
               return <button key={k} onClick={() => setConsentView(k)}><Badge variant="outline" className={cn("cursor-pointer gap-1", r?.signed ? "border-brand/30 text-brand" : "text-muted-foreground")}><FileSignature />{name}: {r?.signed ? (r.via === "paper" ? "paper" : "signed") + (r.countersigned_by ? ", countersigned" : "") : "waiting"}</Badge></button> })}
           </div>
         </div>
-        <Button variant="outline" render={<Link to={`/patient?t=${c.token}`} target="_blank" />}><ExternalLink />Patient app</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant={D.case_paper?.status === "accepted" ? "outline" : "default"} render={<Link to={`/case?c=${cid}`} />}><ClipboardList />Case paper
+            <span className={cn("rounded-full px-1.5 text-[11px] font-bold", D.case_paper?.status === "accepted" ? "bg-brand/12 text-brand" : "bg-background/20")}>{D.case_paper?.status === "accepted" ? "✓ accepted" : D.case_paper?.status === "draft" ? "draft" : "to fill"}</span></Button>
+          <Button variant="outline" render={<Link to={`/patient?t=${c.token}`} target="_blank" />}><ExternalLink />Patient app</Button>
+        </div>
       </div>
 
       <div className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-4">

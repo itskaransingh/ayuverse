@@ -72,3 +72,28 @@ def test_procedure_log_then_grade_and_meal_note():
         assert plan["slots"][0]["time"] == "dinner"
         c.post("/api/v/course/c-ramesh/meal_note", json={"n": 2, "text": "Add lauki"})
         assert c.get("/api/p/ramesh-demo").json()["plan"]["slots"][1]["vaidya_note"] == "Add lauki"
+
+def test_case_paper_prefill_save_accept_lock():
+    with TestClient(app) as c:
+        c.post("/api/demo/reset")
+        v = c.get("/api/v/course/c-anil/case").json()
+        paper = v["paper"]
+        assert paper["status"] == "draft" and paper["demographics"]["name"] == "Anil K."
+        assert paper["pradhana"]["vegas"] == "8" and paper["pradhana"]["antiki"] == "Pittanta" and paper["pradhana"]["shuddhi"] == "pravara"
+        assert v["diet"]["pravara"]["meals"] == 12 and v["diet"]["madhyama"]["meals"] == 8 and v["diet"]["avara"]["meals"] == 4
+        assert c.get("/api/v/course/c-anil").json()["case_paper"]["status"] == "none"
+        paper["demographics"]["occupation"] = "Teacher"; paper["pariksha"]["nadi"] = "Kapha-Vata"
+        assert c.post("/api/v/course/c-anil/case", json=paper).json()["paper"]["demographics"]["occupation"] == "Teacher"
+        # Ramesh's paper (dose ladder prefilled) and a missing field block acceptance
+        r = c.get("/api/v/course/c-ramesh/case").json()["paper"]
+        assert r["purva"][0]["dose_ml"] == "30" and r["purva"][0]["jeerna"]
+        r["demographics"]["chief_complaints"] = ""
+        c.post("/api/v/course/c-ramesh/case", json=r)
+        bad = c.post("/api/v/course/c-sunita/case/accept", json={})
+        assert bad.status_code == 400 and "Koshtha" in bad.json()["detail"]
+        a = c.post("/api/v/course/c-anil/case/accept", json={}).json()["paper"]
+        assert a["status"] == "accepted" and a["accepted_by"] == "Vaidya A. Kulkarni" and a["pariksha"]["nadi"] == "Kapha-Vata"
+        assert c.get("/api/v/course/c-anil").json()["case_paper"]["status"] == "accepted"
+        assert c.post("/api/v/course/c-anil/case", json=paper).status_code == 400
+        assert c.post("/api/v/course/c-anil/case/accept", json={}).status_code == 400
+        assert c.post("/api/v/course/c-anil/case/reopen").json()["paper"]["status"] == "draft"
